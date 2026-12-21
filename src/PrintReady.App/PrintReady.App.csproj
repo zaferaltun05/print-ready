@@ -19,7 +19,7 @@
   </Target>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3351.48" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <ProjectReference Include="..\PrintReady.Core\PrintReady.Core.csproj" />
     <EmbeddedResource Include="wwwroot\index.html" LogicalName="PrintReady.App.wwwroot.index.html" />
   </ItemGroup>
