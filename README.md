@@ -1,8 +1,13 @@
-# PrintReady (`v1.3.0`)
+# PrintReady (`v1.3.1`)
 
 **Print image quality control & preflight desktop studio for Windows 10/11.**
 
 > [Türkçe Dokümantasyon (README.tr.md)](README.tr.md)
+
+## Download
+**[Download PrintReady-1.3.1-win-x64.zip](https://github.com/zaferaltun05/print-ready/releases/download/v1.3.1/PrintReady-1.3.1-win-x64.zip)** ([all releases](https://github.com/zaferaltun05/print-ready/releases))
+
+Unzip and run `PrintReady.exe`. The executable is not code-signed, so Windows SmartScreen may ask for confirmation the first time. Verify the zip with `SHA256SUMS.txt`: `Get-FileHash .\PrintReady-1.3.1-win-x64.zip -Algorithm SHA256`.
 
 ## Screenshots
 ![PrintReady Pressroom Studio Dark EN](docs/screenshots/app-dark-en.png)
@@ -15,10 +20,10 @@
 - **Batch Queue & Export:** Supports both native File Picker and Drag-and-Drop; exports standalone HTML Preflight Reports and CSV summaries.
 
 ## System Requirements
-- Windows 10/11 (x64), **.NET 10 Windows Desktop Runtime**, **Microsoft Edge WebView2 Runtime**.
+- Windows 10/11 (x64) with the **Microsoft Edge WebView2 Runtime** (included in Windows 11). The release zip needs no .NET installation.
 
 ## Installation & Usage
-Build from source and launch `PrintReady.exe`. Pick a target print preset (A4, A3, Business Card, Photo, or custom mm), drop or open images, toggle **Detailed 100% Pixel Scan**, and inspect the preflight score and residue markers.
+Launch `PrintReady.exe`. Pick a target print preset (A4, A3, Business Card, Photo, or custom mm), drop or open images, toggle **Detailed 100% Pixel Scan**, and inspect the preflight score and residue markers.
 
 ## Building from Source & Running Tests
 ```powershell
