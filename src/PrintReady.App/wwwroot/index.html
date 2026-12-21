@@ -142,6 +142,11 @@
               <span style="color:#e11d48" id="legBleed">■ Bleed</span>
               <span style="color:#06b6d4" id="legTrim">┄ Trim</span>
               <span style="color:#10b981" id="legSafe">┈ Safe (5mm)</span>
+              <span style="margin-left:auto;display:flex;gap:5px;">
+                <button class="btn" style="padding:2px 7px;font-size:11px;" onclick="setStageBg('#ffffff')">White</button>
+                <button class="btn" style="padding:2px 7px;font-size:11px;" onclick="setStageBg('#000000')">Black</button>
+                <button class="btn" style="padding:2px 7px;font-size:11px;" onclick="setStageBg('#1d4ed8')">Color</button>
+              </span>
             </div>
           </div>
         </section>
@@ -378,6 +383,7 @@ function renderAll() {
     </article>`).join("");
 }
 window.selectItem = i => { activeIdx = i; renderAll(); };
+window.setStageBg = c => { document.getElementById("sheetBox").style.background = c; };
 
 (async () => {
   try { presets = await callHost("presets.list"); } catch {}

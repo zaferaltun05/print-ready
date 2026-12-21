@@ -39,6 +39,8 @@ public sealed record ImageMetadata
     public double? EmbeddedDpiY { get; init; }
     public double? TransparentPixelPct { get; init; }
     public double? SemiTransparentResiduePct { get; init; }
+    public int? DetachedIslandCount { get; init; }
+    public bool DetailedPixelScan { get; init; }
 }
 
 public sealed record PreflightRequest

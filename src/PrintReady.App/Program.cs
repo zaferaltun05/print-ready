@@ -109,8 +109,18 @@ internal sealed class MainForm : Form
             var meta = ImageInspector.InspectFile(path);
             if (meta.HasAlpha)
             {
-                var (transPct, semiPct) = AnalyzeAlphaResidue(path);
-                meta = meta with { TransparentPixelPct = transPct, SemiTransparentResiduePct = semiPct };
+                bool detailed = p.TryGetProperty("detailedScan", out var ds) && ds.GetBoolean();
+                var px = AnalyzeAlphaResidue(path, detailed);
+                if (px is not null)
+                {
+                    meta = meta with
+                    {
+                        TransparentPixelPct = px.TransparentPixelPct,
+                        SemiTransparentResiduePct = px.SemiTransparentResiduePct,
+                        DetachedIslandCount = px.DetachedIslandCount,
+                        DetailedPixelScan = px.FullPixelScan
+                    };
+                }
             }
             var report = PreflightEngine.Analyze(meta, req);
             _lastReports.Add(report);
@@ -120,28 +130,23 @@ internal sealed class MainForm : Form
         return items;
     }
 
-    private static (double? TransPct, double? SemiPct) AnalyzeAlphaResidue(string path)
+    private static PixelAnalysisResult? AnalyzeAlphaResidue(string path, bool detailed)
     {
         try
         {
-            using var bmp = new Bitmap(path);
-            int w = bmp.Width, h = bmp.Height;
-            int step = Math.Max(1, (int)Math.Sqrt((w * (double)h) / 250_000.0)); // fast sampling for 24MP+ PNGs
-            long sampled = 0, transparent = 0, semi = 0;
-            for (int y = 0; y < h; y += step)
+            using var src = new Bitmap(path);
+            using var bmp = src.Clone(new Rectangle(0, 0, src.Width, src.Height), System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            var data = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            try
             {
-                for (int x = 0; x < w; x += step)
-                {
-                    byte a = bmp.GetPixel(x, y).A;
-                    sampled++;
-                    if (a == 0) transparent++;
-                    else if (a < 250) semi++;
-                }
+                int byteCount = Math.Abs(data.Stride) * bmp.Height;
+                byte[] buffer = new byte[byteCount];
+                System.Runtime.InteropServices.Marshal.Copy(data.Scan0, buffer, 0, byteCount);
+                return PixelQualityAnalyzer.AnalyzeRgba(buffer, bmp.Width, bmp.Height, detailed);
             }
-            if (sampled == 0) return (null, null);
-            return (Math.Round(transparent * 100.0 / sampled, 1), Math.Round(semi * 100.0 / sampled, 1));
+            finally { bmp.UnlockBits(data); }
         }
-        catch { return (null, null); }
+        catch { return null; }
     }
 
     private object InspectUploadedBytes(JsonElement p)

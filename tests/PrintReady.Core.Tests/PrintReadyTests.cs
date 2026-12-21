@@ -147,4 +147,27 @@ public sealed class PrintReadyTests
         Assert.Equal(PreflightSeverity.Warn, alphaCheck.Severity);
         Assert.Contains("kalıntısı", alphaCheck.Message, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void PixelQualityAnalyzer_DetailedMode_DetectsDetachedIslandsAndSemiTransparentHalo()
+    {
+        int w = 64, h = 64;
+        var rgba = new byte[w * h * 4]; // all transparent (alpha=0)
+        // Main subject block (10x10 = 100 px opaque -> NOT a small stray island)
+        for (int y = 10; y < 20; y++)
+            for (int x = 10; x < 20; x++)
+                rgba[(y * w + x) * 4 + 3] = 255;
+
+        // 2 stray detached dust clusters (2x2 = 4 px each, semi-transparent halo alpha=90)
+        foreach (var (sx, sy) in new[] { (40, 40), (50, 50) })
+            for (int dy = 0; dy < 2; dy++)
+                for (int dx = 0; dx < 2; dx++)
+                    rgba[((sy + dy) * w + (sx + dx)) * 4 + 3] = 90;
+
+        var res = PixelQualityAnalyzer.AnalyzeRgba(rgba, w, h, detailedMode: true);
+        Assert.True(res.FullPixelScan);
+        Assert.Equal(2, res.DetachedIslandCount);
+        Assert.True(res.SemiTransparentResiduePct > 0);
+        Assert.NotEmpty(res.SampleResiduePoints);
+    }
 }
