@@ -177,10 +177,13 @@ public static class PreflightEngine
         // 5. Transparency / Alpha & Background Residue
         if (image.HasAlpha)
         {
-            bool hasResidue = image.SemiTransparentResiduePct is > 0.25;
+            bool hasResidue = image.SemiTransparentResiduePct is > 0.25 || image.DetachedIslandCount is > 0;
             score -= hasResidue ? 12 : 6;
+            string islandsTxt = image.DetachedIslandCount is > 0
+                ? (tr ? $" · {image.DetachedIslandCount} kopuk adacık" : $" · {image.DetachedIslandCount} detached islands")
+                : "";
             string measured = image.SemiTransparentResiduePct.HasValue
-                ? (tr ? $"Alpha (%{image.SemiTransparentResiduePct:0.0} yarı saydam)" : $"Alpha ({image.SemiTransparentResiduePct:0.0}% semi-transparent)")
+                ? (tr ? $"Alpha (%{image.SemiTransparentResiduePct:0.0} yarı saydam{islandsTxt})" : $"Alpha ({image.SemiTransparentResiduePct:0.0}% semi-transparent{islandsTxt})")
                 : (tr ? "Alpha var" : "Alpha present");
             string msg = hasResidue
                 ? (tr ? "Yarı saydam piksel/arka plan temizleme kalıntısı tespit edildi; baskıda kenar halesi (halo) oluşturabilir."

@@ -118,7 +118,8 @@ internal sealed class MainForm : Form
                         TransparentPixelPct = px.TransparentPixelPct,
                         SemiTransparentResiduePct = px.SemiTransparentResiduePct,
                         DetachedIslandCount = px.DetachedIslandCount,
-                        DetailedPixelScan = px.FullPixelScan
+                        DetailedPixelScan = px.FullPixelScan,
+                        ResidueSamplePoints = px.SampleResiduePoints.Select(pt => new[] { pt.X, pt.Y }).ToList()
                     };
                 }
             }
@@ -135,18 +136,34 @@ internal sealed class MainForm : Form
         try
         {
             using var src = new Bitmap(path);
-            using var bmp = src.Clone(new Rectangle(0, 0, src.Width, src.Height), System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-            var data = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
-            try
-            {
-                int byteCount = Math.Abs(data.Stride) * bmp.Height;
-                byte[] buffer = new byte[byteCount];
-                System.Runtime.InteropServices.Marshal.Copy(data.Scan0, buffer, 0, byteCount);
-                return PixelQualityAnalyzer.AnalyzeRgba(buffer, bmp.Width, bmp.Height, detailed);
-            }
-            finally { bmp.UnlockBits(data); }
+            return AnalyzeBitmap(src, detailed);
         }
         catch { return null; }
+    }
+
+    private static PixelAnalysisResult? AnalyzeAlphaResidueBytes(byte[] bytes, bool detailed)
+    {
+        try
+        {
+            using var ms = new MemoryStream(bytes);
+            using var src = new Bitmap(ms);
+            return AnalyzeBitmap(src, detailed);
+        }
+        catch { return null; }
+    }
+
+    private static PixelAnalysisResult AnalyzeBitmap(Bitmap src, bool detailed)
+    {
+        using var bmp = src.Clone(new Rectangle(0, 0, src.Width, src.Height), System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        var data = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        try
+        {
+            int byteCount = Math.Abs(data.Stride) * bmp.Height;
+            byte[] buffer = new byte[byteCount];
+            System.Runtime.InteropServices.Marshal.Copy(data.Scan0, buffer, 0, byteCount);
+            return PixelQualityAnalyzer.AnalyzeRgba(buffer, bmp.Width, bmp.Height, detailed);
+        }
+        finally { bmp.UnlockBits(data); }
     }
 
     private object InspectUploadedBytes(JsonElement p)
@@ -156,6 +173,22 @@ internal sealed class MainForm : Form
         string b64 = p.GetProperty("base64").GetString() ?? "";
         byte[] bytes = Convert.FromBase64String(b64);
         var meta = ImageInspector.InspectBytes(bytes, name, name);
+        if (meta.HasAlpha)
+        {
+            bool detailed = p.TryGetProperty("detailedScan", out var ds) && ds.GetBoolean();
+            var px = AnalyzeAlphaResidueBytes(bytes, detailed);
+            if (px is not null)
+            {
+                meta = meta with
+                {
+                    TransparentPixelPct = px.TransparentPixelPct,
+                    SemiTransparentResiduePct = px.SemiTransparentResiduePct,
+                    DetachedIslandCount = px.DetachedIslandCount,
+                    DetailedPixelScan = px.FullPixelScan,
+                    ResidueSamplePoints = px.SampleResiduePoints.Select(pt => new[] { pt.X, pt.Y }).ToList()
+                };
+            }
+        }
         var report = PreflightEngine.Analyze(meta, req);
         _lastReports.RemoveAll(r => r.Image.FileName == name);
         _lastReports.Add(report);

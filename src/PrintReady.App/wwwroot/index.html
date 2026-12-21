@@ -114,6 +114,7 @@
     </div>
     <label class="chk"><input id="chkCmyk" type="checkbox"> <span id="lblCmyk">Require CMYK (Commercial Offset)</span></label>
     <label class="chk"><input id="chkOrient" type="checkbox" checked> <span id="lblOrient">Auto-match orientation</span></label>
+    <label class="chk"><input id="chkDetailed" type="checkbox" checked> <span id="lblDetailed">Detailed 100% Pixel Scan (Halo &amp; Islands)</span></label>
     <div class="group">
       <label id="lblQueue">Inspected Images</label>
       <div class="file-list" id="fileList"></div>
@@ -134,6 +135,7 @@
           <div class="sheet-stage">
             <div class="sheet-box" id="sheetBox">
               <img id="previewImg" alt="Preview">
+              <canvas id="residueCanvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></canvas>
               <div class="bleed-guide"></div>
               <div class="trim-guide" id="trimGuide"></div>
               <div class="safe-guide" id="safeGuide"></div>
@@ -233,6 +235,7 @@ function getReq() {
     bleedMm: parseFloat(document.getElementById("inpBleed").value) || 0,
     requireCmyk: document.getElementById("chkCmyk").checked,
     autoOrient: document.getElementById("chkOrient").checked,
+    detailedScan: document.getElementById("chkDetailed").checked,
     lang
   };
 }
@@ -251,6 +254,7 @@ function applyLang() {
   document.getElementById("lblBleed").textContent = t.bleed;
   document.getElementById("lblCmyk").textContent = t.cmyk;
   document.getElementById("lblOrient").textContent = t.orient;
+  document.getElementById("lblDetailed").textContent = lang === "tr" ? "Detaylı %100 Piksel Tarama (Hale ve Adacık)" : "Detailed 100% Pixel Scan (Halo & Islands)";
   document.getElementById("lblQueue").textContent = t.queue;
   document.getElementById("lblEmptyTitle").textContent = t.emptyTitle;
   document.getElementById("lblEmptyDesc").textContent = t.emptyDesc;
@@ -283,7 +287,7 @@ document.getElementById("selPreset").onchange = () => {
   document.getElementById("inpBleed").value = p.defaultBleedMm;
   reInspect();
 };
-["inpW","inpH","inpDpi","inpBleed","chkCmyk","chkOrient"].forEach(id => {
+["inpW","inpH","inpDpi","inpBleed","chkCmyk","chkOrient","chkDetailed"].forEach(id => {
   document.getElementById(id).onchange = reInspect;
 });
 
@@ -358,17 +362,34 @@ function renderAll() {
   document.getElementById("vDpi").textContent = `${Math.min(r.effectiveDpiX, r.effectiveDpiY)} DPI`;
   document.getElementById("vPx").textContent = `${r.image.widthPx} × ${r.image.heightPx} px`;
   document.getElementById("vMax300").textContent = `${r.maxSharpWidthMm300} × ${r.maxSharpHeightMm300} mm`;
-  document.getElementById("vColor").textContent = `${r.image.colorSpace} · ${r.image.format}`;
+  document.getElementById("vColor").textContent = `${r.image.colorSpace} · ${r.image.format}` + (r.image.detachedIslandCount > 0 ? ` · ${r.image.detachedIslandCount} islands` : "");
 
   // Scale sheet preview box proportionally
   const totalW = r.targetWidthMm + r.bleedMm * 2;
   const totalH = r.targetHeightMm + r.bleedMm * 2;
   const scale = Math.min(280 / totalW, 240 / totalH);
   const box = document.getElementById("sheetBox");
-  box.style.width = Math.round(totalW * scale) + "px";
-  box.style.height = Math.round(totalH * scale) + "px";
+  const bw = Math.round(totalW * scale), bh = Math.round(totalH * scale);
+  box.style.width = bw + "px";
+  box.style.height = bh + "px";
   const img = document.getElementById("previewImg");
   if (previewUrl) { img.src = previewUrl; img.style.display = "block"; } else { img.style.display = "none"; }
+
+  // Plot detected residue / halo points directly onto the preview canvas
+  const rc = document.getElementById("residueCanvas");
+  rc.width = bw; rc.height = bh;
+  const rctx = rc.getContext("2d");
+  rctx.clearRect(0, 0, bw, bh);
+  const pts = r.image.residueSamplePoints || [];
+  if (pts.length && r.image.widthPx > 0 && r.image.heightPx > 0) {
+    rctx.strokeStyle = "#f43f5e";
+    rctx.fillStyle = "rgba(244,63,94,0.65)";
+    pts.forEach(pt => {
+      const px = (pt[0] / r.image.widthPx) * bw;
+      const py = (pt[1] / r.image.heightPx) * bh;
+      rctx.beginPath(); rctx.arc(px, py, 3.5, 0, Math.PI * 2); rctx.fill(); rctx.stroke();
+    });
+  }
 
   const bleedPx = Math.max(2, Math.round(r.bleedMm * scale));
   const safePx = bleedPx + Math.max(4, Math.round(5 * scale));

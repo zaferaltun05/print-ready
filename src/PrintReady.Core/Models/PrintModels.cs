@@ -41,6 +41,7 @@ public sealed record ImageMetadata
     public double? SemiTransparentResiduePct { get; init; }
     public int? DetachedIslandCount { get; init; }
     public bool DetailedPixelScan { get; init; }
+    public IReadOnlyList<int[]>? ResidueSamplePoints { get; init; }
 }
 
 public sealed record PreflightRequest
