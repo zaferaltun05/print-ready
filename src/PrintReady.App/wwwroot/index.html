@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PrintReady — Pressroom Preflight Studio</title>
+<style>
+  :root {
+    --bg: #141210; --surface: #1d1a17; --surface-2: #27231f; --border: #38322c;
+    --text: #f5f2ed; --muted: #a8a29e;
+    --cyan: #06b6d4; --magenta: #e11d48; --yellow: #f59e0b; --pass: #10b981;
+  }
+  [data-theme="light"] {
+    --bg: #f6f3ee; --surface: #ffffff; --surface-2: #f1ece4; --border: #dfd8cd;
+    --text: #1c1917; --muted: #57534e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+  .cmyk-bar { height: 4px; display: grid; grid-template-columns: repeat(4, 1fr); }
+  .cmyk-bar i:nth-child(1) { background: #06b6d4; }
+  .cmyk-bar i:nth-child(2) { background: #e11d48; }
+  .cmyk-bar i:nth-child(3) { background: #f59e0b; }
+  .cmyk-bar i:nth-child(4) { background: #44403c; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 14px 22px; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .mark { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #e11d48, #f59e0b); display: grid; place-items: center; color: #fff; font-weight: 800; }
+  .brand h1 { margin: 0; font-size: 18px; letter-spacing: -0.02em; }
+  .brand span { font-size: 12px; color: var(--muted); }
+  .actions { display: flex; gap: 8px; }
+  button { font-family: inherit; cursor: pointer; }
+  .btn { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); padding: 8px 13px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+  .btn:hover { border-color: var(--cyan); }
+  .btn-primary { background: linear-gradient(135deg, #e11d48, #be123c); border: none; color: #fff; }
+  .layout { display: grid; grid-template-columns: 310px 1fr; flex: 1; min-height: 0; }
+  aside { border-right: 1px solid var(--border); background: var(--surface); padding: 18px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+  main { padding: 20px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
+  .group { display: flex; flex-direction: column; gap: 6px; }
+  .group label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+  select, input[type="number"] { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 8px 10px; font-size: 13.5px; width: 100%; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .dropzone { border: 2px dashed var(--border); border-radius: 12px; padding: 18px 14px; text-align: center; color: var(--muted); font-size: 13px; cursor: pointer; transition: .15s; background: var(--surface-2); }
+  .dropzone.over, .dropzone:hover { border-color: var(--cyan); color: var(--text); }
+  .file-list { display: flex; flex-direction: column; gap: 6px; }
+  .file-item { display: flex; justify-content: space-between; align-items: center; padding: 9px 11px; border-radius: 9px; background: var(--surface-2); border: 1px solid transparent; cursor: pointer; font-size: 13px; }
+  .file-item.active { border-color: var(--cyan); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .dot-pass { background: var(--pass); } .dot-warn { background: var(--yellow); } .dot-fail { background: var(--magenta); }
+  .hero-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+  .panel h2 { margin: 0 0 12px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .sheet-stage { background: var(--surface-2); border-radius: 10px; padding: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 290px; position: relative; }
+  .sheet-box { position: relative; background: #fff; box-shadow: 0 12px 32px rgba(0,0,0,.35); overflow: hidden; display: grid; place-items: center; }
+  .sheet-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .bleed-guide { position: absolute; inset: 0; border: 2px solid rgba(225,29,72,.85); pointer-events: none; }
+  .trim-guide { position: absolute; border: 1.5px dashed rgba(6,182,212,.95); pointer-events: none; }
+  .safe-guide { position: absolute; border: 1px dotted rgba(16,185,129,.95); pointer-events: none; }
+  .legend { display: flex; gap: 14px; font-size: 11.5px; color: var(--muted); margin-top: 12px; }
+  .score-wrap { display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
+  .gauge { width: 78px; height: 78px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 800; border: 6px solid var(--pass); }
+  .gauge.warn { border-color: var(--yellow); } .gauge.fail { border-color: var(--magenta); }
+  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .kpi { background: var(--surface-2); border-radius: 9px; padding: 10px 12px; }
+  .kpi .k { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+  .kpi .v { font-size: 15px; font-weight: 700; margin-top: 2px; }
+  .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; }
+  .check { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--pass); border-radius: 11px; padding: 13px 15px; }
+  .check.warn { border-left-color: var(--yellow); } .check.fail { border-left-color: var(--magenta); }
+  .check-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .check-top strong { font-size: 13.5px; }
+  .tag { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px; }
+  .tag-pass { background: var(--pass); color: #052e16; } .tag-warn { background: var(--yellow); color: #1c1917; } .tag-fail { background: var(--magenta); color: #fff; }
+  .check p { margin: 0; font-size: 13px; color: var(--muted); }
+  .rec { margin-top: 6px; font-size: 12px; color: var(--cyan); }
+  .empty { flex: 1; display: grid; place-items: center; text-align: center; color: var(--muted); padding: 48px; }
+</style>
+</head>
+<body>
+<div class="cmyk-bar"><i></i><i></i><i></i><i></i></div>
+<header>
+  <div class="brand">
+    <div class="mark">PR</div>
+    <div>
+      <h1>PrintReady</h1>
+      <span id="lblSub">Print Image Quality Control &amp; Preflight Studio</span>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn btn-primary" id="btnOpen">+ Open Images</button>
+    <button class="btn" id="btnExportHtml">Export HTML</button>
+    <button class="btn" id="btnExportCsv">Export CSV</button>
+    <button class="btn" id="btnLang">TR / EN</button>
+    <button class="btn" id="btnTheme">Theme</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="dropzone" id="dropzone">
+      <div id="lblDrop">Drop PNG / JPEG / TIFF / BMP / WebP here<br>or click to browse</div>
+      <input id="fileInput" type="file" multiple accept="image/*" style="display:none;">
+    </div>
+    <div class="group">
+      <label id="lblPreset">Print Size Preset</label>
+      <select id="selPreset"></select>
+    </div>
+    <div class="row2">
+      <div class="group"><label id="lblW">Width (mm)</label><input id="inpW" type="number" value="210" min="10"></div>
+      <div class="group"><label id="lblH">Height (mm)</label><input id="inpH" type="number" value="297" min="10"></div>
+    </div>
+    <div class="row2">
+      <div class="group"><label id="lblDpi">Min DPI</label><input id="inpDpi" type="number" value="300" min="72" max="1200"></div>
+      <div class="group"><label id="lblBleed">Bleed (mm)</label><input id="inpBleed" type="number" value="3" min="0" max="25" step="0.5"></div>
+    </div>
+    <label class="chk"><input id="chkCmyk" type="checkbox"> <span id="lblCmyk">Require CMYK (Commercial Offset)</span></label>
+    <label class="chk"><input id="chkOrient" type="checkbox" checked> <span id="lblOrient">Auto-match orientation</span></label>
+    <div class="group">
+      <label id="lblQueue">Inspected Images</label>
+      <div class="file-list" id="fileList"></div>
+    </div>
+  </aside>
+
+  <main id="mainPane">
+    <div class="empty" id="emptyState">
+      <div>
+        <h2 style="margin:0 0 8px; color:var(--text);" id="lblEmptyTitle">Ready for Print Preflight</h2>
+        <p id="lblEmptyDesc">Open or drop one or more images to inspect DPI, physical print size, bleed safety, color space, ICC profile, and aspect ratio.</p>
+      </div>
+    </div>
+    <div id="reportView" style="display:none; flex-direction:column; gap:18px;">
+      <div class="hero-grid">
+        <section class="panel">
+          <h2 id="lblPreview">Print Sheet &amp; Bleed Preview</h2>
+          <div class="sheet-stage">
+            <div class="sheet-box" id="sheetBox">
+              <img id="previewImg" alt="Preview">
+              <div class="bleed-guide"></div>
+              <div class="trim-guide" id="trimGuide"></div>
+              <div class="safe-guide" id="safeGuide"></div>
+            </div>
+            <div class="legend">
+              <span style="color:#e11d48">■ Bleed</span>
+              <span style="color:#06b6d4">┄ Trim</span>
+              <span style="color:#10b981">┈ Safe (5mm)</span>
+            </div>
+          </div>
+        </section>
+        <section class="panel">
+          <h2 id="lblVerdict">Preflight Summary</h2>
+          <div class="score-wrap">
+            <div class="gauge" id="scoreGauge">100</div>
+            <div>
+              <div style="font-size:18px; font-weight:700;" id="verdictHeadline">—</div>
+              <div style="font-size:13px; color:var(--muted);" id="verdictFile">—</div>
+            </div>
+          </div>
+          <div class="kpis">
+            <div class="kpi"><div class="k" id="kDpi">Effective DPI</div><div class="v" id="vDpi">—</div></div>
+            <div class="kpi"><div class="k" id="kPx">Dimensions</div><div class="v" id="vPx">—</div></div>
+            <div class="kpi"><div class="k" id="kMax300">Max @ 300 DPI</div><div class="v" id="vMax300">—</div></div>
+            <div class="kpi"><div class="k" id="kColor">Color / Format</div><div class="v" id="vColor">—</div></div>
+          </div>
+        </section>
+      </div>
+      <section class="checks" id="checksGrid"></section>
+    </div>
+  </main>
+</div>
+
+<script>
+const I18N = {
+  en: {
+    sub: "Print Image Quality Control & Preflight Studio", open: "+ Open Images", html: "Export HTML", csv: "Export CSV",
+    drop: "Drop PNG / JPEG / TIFF / BMP / WebP here\nor click to browse",
+    preset: "Print Size Preset", w: "Width (mm)", h: "Height (mm)", dpi: "Min DPI", bleed: "Bleed (mm)",
+    cmyk: "Require CMYK (Commercial Offset)", orient: "Auto-match orientation", queue: "Inspected Images",
+    emptyTitle: "Ready for Print Preflight", emptyDesc: "Open or drop images to inspect effective print DPI, bleed safety, color space, ICC profile, and aspect ratio.",
+    preview: "Print Sheet & Bleed Preview", verdict: "Preflight Summary",
+    kDpi: "Effective DPI", kPx: "Pixel Dimensions", kMax300: "Max Sharp @ 300 DPI", kColor: "Color / Format"
+  },
+  tr: {
+    sub: "Baskı Görseli Kalite Kontrol ve Ön Kontrol Stüdyosu", open: "+ Görsel Seç", html: "HTML Rapor", csv: "CSV Dışa Aktar",
+    drop: "PNG / JPEG / TIFF / BMP / WebP sürükleyin\nveya seçmek için tıklayın",
+    preset: "Baskı Boyutu Ön Ayarı", w: "Genişlik (mm)", h: "Yükseklik (mm)", dpi: "Min. DPI", bleed: "Taşma Payı (mm)",
+    cmyk: "CMYK Zorunlu (Ofset Matbaa)", orient: "Yönü otomatik eşle", queue: "İncelenen Görseller",
+    emptyTitle: "Baskı Ön Kontrolüne Hazır", emptyDesc: "Efektif baskı DPI, taşma payı, renk uzayı, ICC profili ve kırpma riskini analiz etmek için görsel seçin.",
+    preview: "Baskı Kağıdı ve Taşma Önizlemesi", verdict: "Ön Kontrol Özeti",
+    kDpi: "Efektif DPI", kPx: "Piksel Boyutu", kMax300: "300 DPI Maks. Boyut", kColor: "Renk / Biçim"
+  }
+};
+
+const FALLBACK_PRESETS = [
+  { id:"a4", nameEn:"A4 Document / Flyer (210 × 297 mm)", nameTr:"A4 Belge / Broşür (210 × 297 mm)", widthMm:210, heightMm:297, recommendedDpi:300, defaultBleedMm:3 },
+  { id:"a3", nameEn:"A3 Poster (297 × 420 mm)", nameTr:"A3 Afiş (297 × 420 mm)", widthMm:297, heightMm:420, recommendedDpi:300, defaultBleedMm:3 },
+  { id:"bcard", nameEn:"Business Card (85 × 55 mm)", nameTr:"Kartvizit (85 × 55 mm)", widthMm:85, heightMm:55, recommendedDpi:300, defaultBleedMm:3 },
+  { id:"photo10x15", nameEn:"Photo 10 × 15 cm", nameTr:"Fotoğraf 10 × 15 cm", widthMm:100, heightMm:150, recommendedDpi:300, defaultBleedMm:0 },
+  { id:"poster50x70", nameEn:"Large Poster (500 × 700 mm)", nameTr:"Büyük Afiş (500 × 700 mm)", widthMm:500, heightMm:700, recommendedDpi:150, defaultBleedMm:5 }
+];
+
+let lang = "en", presets = FALLBACK_PRESETS, items = [], activeIdx = -1, loadedPaths = [];
+const pending = new Map();
+let seq = 1;
+
+if (window.chrome && window.chrome.webview) {
+  window.chrome.webview.addEventListener("message", ev => {
+    const msg = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
+    const p = pending.get(msg.id);
+    if (!p) return;
+    pending.delete(msg.id);
+    msg.ok ? p.resolve(msg.result) : p.reject(new Error(msg.error));
+  });
+}
+
+function callHost(method, params = {}) {
+  if (!window.chrome || !window.chrome.webview) return Promise.reject(new Error("Host unavailable"));
+  return new Promise((resolve, reject) => {
+    const id = "m" + (seq++);
+    pending.set(id, { resolve, reject });
+    window.chrome.webview.postMessage({ id, method, params });
+  });
+}
+
+function getReq() {
+  return {
+    widthMm: parseFloat(document.getElementById("inpW").value) || 210,
+    heightMm: parseFloat(document.getElementById("inpH").value) || 297,
+    minDpi: parseInt(document.getElementById("inpDpi").value, 10) || 300,
+    bleedMm: parseFloat(document.getElementById("inpBleed").value) || 0,
+    requireCmyk: document.getElementById("chkCmyk").checked,
+    autoOrient: document.getElementById("chkOrient").checked,
+    lang
+  };
+}
+
+function applyLang() {
+  const t = I18N[lang];
+  document.getElementById("lblSub").textContent = t.sub;
+  document.getElementById("btnOpen").textContent = t.open;
+  document.getElementById("btnExportHtml").textContent = t.html;
+  document.getElementById("btnExportCsv").textContent = t.csv;
+  document.getElementById("lblDrop").innerText = t.drop;
+  document.getElementById("lblPreset").textContent = t.preset;
+  document.getElementById("lblW").textContent = t.w;
+  document.getElementById("lblH").textContent = t.h;
+  document.getElementById("lblDpi").textContent = t.dpi;
+  document.getElementById("lblBleed").textContent = t.bleed;
+  document.getElementById("lblCmyk").textContent = t.cmyk;
+  document.getElementById("lblOrient").textContent = t.orient;
+  document.getElementById("lblQueue").textContent = t.queue;
+  document.getElementById("lblEmptyTitle").textContent = t.emptyTitle;
+  document.getElementById("lblEmptyDesc").textContent = t.emptyDesc;
+  document.getElementById("lblPreview").textContent = t.preview;
+  document.getElementById("lblVerdict").textContent = t.verdict;
+  document.getElementById("kDpi").textContent = t.kDpi;
+  document.getElementById("kPx").textContent = t.kPx;
+  document.getElementById("kMax300").textContent = t.kMax300;
+  document.getElementById("kColor").textContent = t.kColor;
+  renderPresets();
+}
+
+function renderPresets() {
+  const sel = document.getElementById("selPreset");
+  const cur = sel.value;
+  sel.innerHTML = presets.map(p => `<option value="${p.id}">${lang === "tr" ? p.nameTr : p.nameEn}</option>`).join("");
+  if (cur) sel.value = cur;
+}
+
+document.getElementById("selPreset").onchange = () => {
+  const p = presets.find(x => x.id === document.getElementById("selPreset").value);
+  if (!p) return;
+  document.getElementById("inpW").value = p.widthMm;
+  document.getElementById("inpH").value = p.heightMm;
+  document.getElementById("inpDpi").value = p.recommendedDpi;
+  document.getElementById("inpBleed").value = p.defaultBleedMm;
+  reInspect();
+};
+["inpW","inpH","inpDpi","inpBleed","chkCmyk","chkOrient"].forEach(id => {
+  document.getElementById(id).onchange = reInspect;
+});
+
+document.getElementById("btnLang").onclick = () => { lang = lang === "en" ? "tr" : "en"; applyLang(); reInspect(); };
+document.getElementById("btnTheme").onclick = () => { document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; };
+document.getElementById("btnOpen").onclick = async () => {
+  try {
+    const paths = await callHost("dialog.pickFiles");
+    if (paths && paths.length) {
+      loadedPaths = paths;
+      items = await callHost("inspect.files", { ...getReq(), paths });
+      activeIdx = 0;
+      renderAll();
+    }
+  } catch { document.getElementById("fileInput").click(); }
+};
+document.getElementById("btnExportHtml").onclick = () => callHost("export.html", { index: Math.max(0, activeIdx), lang }).catch(() => {});
+document.getElementById("btnExportCsv").onclick = () => callHost("export.csv").catch(() => {});
+
+const dz = document.getElementById("dropzone");
+dz.onclick = () => document.getElementById("btnOpen").click();
+dz.ondragover = e => { e.preventDefault(); dz.classList.add("over"); };
+dz.ondragleave = () => dz.classList.remove("over");
+dz.ondrop = async e => {
+  e.preventDefault(); dz.classList.remove("over");
+  await handleBrowserFiles(e.dataTransfer.files);
+};
+document.getElementById("fileInput").onchange = e => handleBrowserFiles(e.target.files);
+
+async function handleBrowserFiles(fileList) {
+  for (const f of fileList) {
+    const buf = await f.arrayBuffer();
+    const b64 = btoa(String.fromCharCode(...new Uint8Array(buf)));
+    try {
+      const res = await callHost("inspect.bytes", { ...getReq(), fileName: f.name, base64: b64 });
+      items.push(res);
+      activeIdx = items.length - 1;
+      renderAll();
+    } catch {}
+  }
+}
+
+async function reInspect() {
+  if (!loadedPaths.length) return;
+  try {
+    items = await callHost("inspect.files", { ...getReq(), paths: loadedPaths });
+    if (activeIdx >= items.length) activeIdx = 0;
+    renderAll();
+  } catch {}
+}
+
+function esc(s) { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; }
+
+function renderAll() {
+  const fl = document.getElementById("fileList");
+  fl.innerHTML = items.map((it, i) => `
+    <div class="file-item ${i === activeIdx ? "active" : ""}" onclick="selectItem(${i})">
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(it.report.image.fileName)}</span>
+      <span class="dot dot-${it.report.overallStatus}"></span>
+    </div>`).join("");
+  if (activeIdx < 0 || !items[activeIdx]) return;
+
+  document.getElementById("emptyState").style.display = "none";
+  document.getElementById("reportView").style.display = "flex";
+  const { report: r, previewUrl } = items[activeIdx];
+
+  const g = document.getElementById("scoreGauge");
+  g.textContent = r.readinessScore;
+  g.className = "gauge " + r.overallStatus;
+  document.getElementById("verdictHeadline").textContent = r.overallHeadline;
+  document.getElementById("verdictFile").textContent = `${r.image.fileName} · ${(r.image.fileSizeBytes / 1024).toFixed(1)} KB`;
+  document.getElementById("vDpi").textContent = `${Math.min(r.effectiveDpiX, r.effectiveDpiY)} DPI`;
+  document.getElementById("vPx").textContent = `${r.image.widthPx} × ${r.image.heightPx} px`;
+  document.getElementById("vMax300").textContent = `${r.maxSharpWidthMm300} × ${r.maxSharpHeightMm300} mm`;
+  document.getElementById("vColor").textContent = `${r.image.colorSpace} · ${r.image.format}`;
+
+  // Scale sheet preview box proportionally
+  const totalW = r.targetWidthMm + r.bleedMm * 2;
+  const totalH = r.targetHeightMm + r.bleedMm * 2;
+  const scale = Math.min(280 / totalW, 240 / totalH);
+  const box = document.getElementById("sheetBox");
+  box.style.width = Math.round(totalW * scale) + "px";
+  box.style.height = Math.round(totalH * scale) + "px";
+  const img = document.getElementById("previewImg");
+  if (previewUrl) { img.src = previewUrl; img.style.display = "block"; } else { img.style.display = "none"; }
+
+  const bleedPx = Math.max(2, Math.round(r.bleedMm * scale));
+  const safePx = bleedPx + Math.max(4, Math.round(5 * scale));
+  document.getElementById("trimGuide").style.inset = bleedPx + "px";
+  document.getElementById("safeGuide").style.inset = safePx + "px";
+
+  document.getElementById("checksGrid").innerHTML = r.checks.map(c => `
+    <article class="check ${c.severity}">
+      <div class="check-top"><strong>${esc(c.title)}</strong><span class="tag tag-${c.severity}">${esc(c.measured)}</span></div>
+      <p>${esc(c.message)}</p>
+      ${c.recommendation ? `<div class="rec">→ ${esc(c.recommendation)}</div>` : ""}
+    </article>`).join("");
+}
+window.selectItem = i => { activeIdx = i; renderAll(); };
+
+(async () => {
+  try { presets = await callHost("presets.list"); } catch {}
+  applyLang();
+})();
+</script>
+</body>
+</html>

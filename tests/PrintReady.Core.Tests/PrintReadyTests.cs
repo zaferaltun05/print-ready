@@ -1,0 +1,116 @@
+using System.Buffers.Binary;
+using PrintReady.Core.Inspection;
+using PrintReady.Core.Models;
+using PrintReady.Core.Preflight;
+using PrintReady.Core.Reports;
+using Xunit;
+
+namespace PrintReady.Core.Tests;
+
+public sealed class PrintReadyTests
+{
+    private static byte[] MakeSyntheticPng(int width, int height, byte colorType = 2, int dpi = 300, bool withIcc = true)
+    {
+        using var ms = new MemoryStream();
+        // PNG signature
+        ms.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+
+        void WriteChunk(string type, byte[] payload)
+        {
+            Span<byte> len = stackalloc byte[4];
+            BinaryPrimitives.WriteUInt32BigEndian(len, (uint)payload.Length);
+            ms.Write(len);
+            ms.Write(System.Text.Encoding.ASCII.GetBytes(type));
+            ms.Write(payload);
+            ms.Write([0, 0, 0, 0]); // CRC placeholder for metadata parser
+        }
+
+        var ihdr = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(0, 4), width);
+        BinaryPrimitives.WriteInt32BigEndian(ihdr.AsSpan(4, 4), height);
+        ihdr[8] = 8; // bit depth
+        ihdr[9] = colorType;
+        WriteChunk("IHDR", ihdr);
+
+        if (dpi > 0)
+        {
+            uint ppm = (uint)Math.Round(dpi / 0.0254);
+            var phys = new byte[9];
+            BinaryPrimitives.WriteUInt32BigEndian(phys.AsSpan(0, 4), ppm);
+            BinaryPrimitives.WriteUInt32BigEndian(phys.AsSpan(4, 4), ppm);
+            phys[8] = 1; // meter
+            WriteChunk("pHYs", phys);
+        }
+
+        if (withIcc)
+        {
+            var icc = System.Text.Encoding.ASCII.GetBytes("sRGB IEC61966-2.1\0\0test");
+            WriteChunk("iCCP", icc);
+        }
+
+        WriteChunk("IEND", []);
+        return ms.ToArray();
+    }
+
+    [Fact]
+    public void ImageInspector_ParsesPngDimensionsDpiAndIcc()
+    {
+        var bytes = MakeSyntheticPng(2551, 3579, colorType: 2, dpi: 300, withIcc: true);
+        var meta = ImageInspector.InspectBytes(bytes, "poster-a4.png");
+
+        Assert.Equal("PNG", meta.Format);
+        Assert.Equal(2551, meta.WidthPx);
+        Assert.Equal(3579, meta.HeightPx);
+        Assert.Equal("RGB", meta.ColorSpace);
+        Assert.False(meta.HasAlpha);
+        Assert.True(meta.HasIccProfile);
+        Assert.Equal("sRGB IEC61966-2.1", meta.IccProfileName);
+        Assert.InRange(meta.EmbeddedDpiX!.Value, 299, 301);
+    }
+
+    [Fact]
+    public void PreflightEngine_HighResA4_PassesDpiAndAspect()
+    {
+        // A4 (210x297) + 3mm bleed each side = 216x303 mm -> at 300 DPI = 2551x3579 px
+        var meta = ImageInspector.InspectBytes(MakeSyntheticPng(2551, 3579, colorType: 2, dpi: 300, withIcc: true), "flyer.png");
+        var report = PreflightEngine.Analyze(meta, new PreflightRequest
+        {
+            TargetWidthMm = 210, TargetHeightMm = 297, BleedMm = 3, MinRecommendedDpi = 300, Language = PrintLanguage.En
+        });
+
+        Assert.InRange(report.EffectiveDpiX, 299, 301);
+        Assert.True(report.ReadinessScore >= 90);
+        Assert.Contains(report.Checks, c => c.Id == "dpi" && c.Severity == PreflightSeverity.Pass);
+        Assert.Contains(report.Checks, c => c.Id == "aspect" && c.Severity == PreflightSeverity.Pass);
+    }
+
+    [Fact]
+    public void PreflightEngine_LowResImage_FailsDpiAndScoreDrops()
+    {
+        var meta = ImageInspector.InspectBytes(MakeSyntheticPng(800, 600, colorType: 6, dpi: 72, withIcc: false), "web-thumb.png");
+        var report = PreflightEngine.Analyze(meta, new PreflightRequest
+        {
+            TargetWidthMm = 210, TargetHeightMm = 297, BleedMm = 3, MinRecommendedDpi = 300, RequireCmyk = true, Language = PrintLanguage.Tr
+        });
+
+        Assert.Equal(PreflightSeverity.Fail, report.OverallStatus);
+        Assert.True(report.ReadinessScore < 50);
+        Assert.Contains(report.Checks, c => c.Id == "dpi" && c.Severity == PreflightSeverity.Fail);
+        Assert.Contains(report.Checks, c => c.Id == "color" && c.Severity == PreflightSeverity.Fail);
+        Assert.Contains(report.Checks, c => c.Id == "alpha" && c.Severity == PreflightSeverity.Warn);
+    }
+
+    [Fact]
+    public void PreflightExporter_ProducesValidCsvAndHtml()
+    {
+        var meta = ImageInspector.InspectBytes(MakeSyntheticPng(2551, 3579), "flyer.png");
+        var report = PreflightEngine.Analyze(meta, new PreflightRequest { Language = PrintLanguage.Tr });
+
+        string csv = PreflightExporter.ToCsv([report]);
+        Assert.Contains("\"flyer.png\",PNG,2551,3579", csv);
+
+        string html = PreflightExporter.ToHtml(report, PrintLanguage.Tr);
+        Assert.Contains("PrintReady Preflight", html);
+        Assert.Contains("lang=\"tr\"", html);
+    }
+}

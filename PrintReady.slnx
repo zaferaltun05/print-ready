@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PrintReady.App/PrintReady.App.csproj" />
+    <Project Path="src/PrintReady.Core/PrintReady.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PrintReady.Core.Tests/PrintReady.Core.Tests.csproj" />
+  </Folder>
+</Solution>
