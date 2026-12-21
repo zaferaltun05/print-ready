@@ -31,6 +31,7 @@ internal sealed class MainForm : Form
         Height = 860;
         MinimumSize = new Size(960, 640);
         BackColor = Color.FromArgb(20, 18, 16);
+        try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         Controls.Add(_webView);
         Load += OnFormLoad;
     }
@@ -106,12 +107,41 @@ internal sealed class MainForm : Form
         foreach (var path in paths)
         {
             var meta = ImageInspector.InspectFile(path);
+            if (meta.HasAlpha)
+            {
+                var (transPct, semiPct) = AnalyzeAlphaResidue(path);
+                meta = meta with { TransparentPixelPct = transPct, SemiTransparentResiduePct = semiPct };
+            }
             var report = PreflightEngine.Analyze(meta, req);
             _lastReports.Add(report);
             string? dataUrl = TryMakePreviewDataUrl(path, meta.Format);
             items.Add(new { report, previewUrl = dataUrl });
         }
         return items;
+    }
+
+    private static (double? TransPct, double? SemiPct) AnalyzeAlphaResidue(string path)
+    {
+        try
+        {
+            using var bmp = new Bitmap(path);
+            int w = bmp.Width, h = bmp.Height;
+            int step = Math.Max(1, (int)Math.Sqrt((w * (double)h) / 250_000.0)); // fast sampling for 24MP+ PNGs
+            long sampled = 0, transparent = 0, semi = 0;
+            for (int y = 0; y < h; y += step)
+            {
+                for (int x = 0; x < w; x += step)
+                {
+                    byte a = bmp.GetPixel(x, y).A;
+                    sampled++;
+                    if (a == 0) transparent++;
+                    else if (a < 250) semi++;
+                }
+            }
+            if (sampled == 0) return (null, null);
+            return (Math.Round(transparent * 100.0 / sampled, 1), Math.Round(semi * 100.0 / sampled, 1));
+        }
+        catch { return (null, null); }
     }
 
     private object InspectUploadedBytes(JsonElement p)

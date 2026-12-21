@@ -139,9 +139,9 @@
               <div class="safe-guide" id="safeGuide"></div>
             </div>
             <div class="legend">
-              <span style="color:#e11d48">■ Bleed</span>
-              <span style="color:#06b6d4">┄ Trim</span>
-              <span style="color:#10b981">┈ Safe (5mm)</span>
+              <span style="color:#e11d48" id="legBleed">■ Bleed</span>
+              <span style="color:#06b6d4" id="legTrim">┄ Trim</span>
+              <span style="color:#10b981" id="legSafe">┈ Safe (5mm)</span>
             </div>
           </div>
         </section>
@@ -255,6 +255,10 @@ function applyLang() {
   document.getElementById("kPx").textContent = t.kPx;
   document.getElementById("kMax300").textContent = t.kMax300;
   document.getElementById("kColor").textContent = t.kColor;
+  document.getElementById("btnTheme").textContent = lang === "tr" ? "Tema" : "Theme";
+  document.getElementById("legBleed").textContent = lang === "tr" ? "■ Taşma" : "■ Bleed";
+  document.getElementById("legTrim").textContent = lang === "tr" ? "┄ Kesim" : "┄ Trim";
+  document.getElementById("legSafe").textContent = lang === "tr" ? "┈ Güvenli (5mm)" : "┈ Safe (5mm)";
   renderPresets();
 }
 

@@ -113,4 +113,38 @@ public sealed class PrintReadyTests
         Assert.Contains("PrintReady Preflight", html);
         Assert.Contains("lang=\"tr\"", html);
     }
+
+    [Fact]
+    public void ImageInspector_InvalidOrEmptyBytes_ThrowsCleanException()
+    {
+        Assert.Throws<InvalidDataException>(() => ImageInspector.InspectBytes([], "empty.png"));
+        Assert.Throws<NotSupportedException>(() => ImageInspector.InspectBytes(new byte[32], "unknown.bin"));
+    }
+
+    [Fact]
+    public void PreflightEngine_Large24MpPng_PassesA3At300Dpi()
+    {
+        // 6000x4000 (24 MP) large PNG for A3 (420x297 mm)
+        var meta = ImageInspector.InspectBytes(MakeSyntheticPng(6000, 4000, colorType: 2, dpi: 300, withIcc: true), "large-24mp.png");
+        var report = PreflightEngine.Analyze(meta, new PreflightRequest
+        {
+            TargetWidthMm = 297, TargetHeightMm = 420, BleedMm = 3, MinRecommendedDpi = 300, AutoOrient = true
+        });
+        Assert.True(report.EffectiveDpiX >= 330);
+        Assert.Contains(report.Checks, c => c.Id == "dpi" && c.Severity == PreflightSeverity.Pass);
+    }
+
+    [Fact]
+    public void PreflightEngine_SemiTransparentBackgroundResidue_TriggersHaloWarning()
+    {
+        var meta = ImageInspector.InspectBytes(MakeSyntheticPng(2551, 3579, colorType: 6), "cutout.png") with
+        {
+            TransparentPixelPct = 42.0,
+            SemiTransparentResiduePct = 1.8
+        };
+        var report = PreflightEngine.Analyze(meta, new PreflightRequest { Language = PrintLanguage.Tr });
+        var alphaCheck = Assert.Single(report.Checks, c => c.Id == "alpha");
+        Assert.Equal(PreflightSeverity.Warn, alphaCheck.Severity);
+        Assert.Contains("kalıntısı", alphaCheck.Message, StringComparison.OrdinalIgnoreCase);
+    }
 }

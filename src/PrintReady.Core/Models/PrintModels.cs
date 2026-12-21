@@ -37,6 +37,8 @@ public sealed record ImageMetadata
     public string? IccProfileName { get; init; }
     public double? EmbeddedDpiX { get; init; }
     public double? EmbeddedDpiY { get; init; }
+    public double? TransparentPixelPct { get; init; }
+    public double? SemiTransparentResiduePct { get; init; }
 }
 
 public sealed record PreflightRequest

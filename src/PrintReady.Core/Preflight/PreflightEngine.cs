@@ -174,14 +174,23 @@ public static class PreflightEngine
                 tr ? "Baskı için PNG, TIFF veya yüksek kaliteli JPEG'e dönüştürün." : "Convert to PNG, TIFF, or high-quality JPEG for print."));
         }
 
-        // 5. Transparency / Alpha
+        // 5. Transparency / Alpha & Background Residue
         if (image.HasAlpha)
         {
-            score -= 6;
-            checks.Add(new("alpha", tr ? "Saydamlık (Alpha Kanalı)" : "Transparency (Alpha Channel)",
-                PreflightSeverity.Warn, tr ? "Alpha var" : "Alpha present",
-                tr ? "Saydam alanlar farklı yazıcılarda beyaz veya beklenmedik arka planla basılabilir." : "Transparent regions may render unpredictably across print RIPs.",
-                tr ? "Baskı öncesi arka plan rengini düzleştirin (flatten)." : "Flatten transparency onto the intended paper/background color."));
+            bool hasResidue = image.SemiTransparentResiduePct is > 0.25;
+            score -= hasResidue ? 12 : 6;
+            string measured = image.SemiTransparentResiduePct.HasValue
+                ? (tr ? $"Alpha (%{image.SemiTransparentResiduePct:0.0} yarı saydam)" : $"Alpha ({image.SemiTransparentResiduePct:0.0}% semi-transparent)")
+                : (tr ? "Alpha var" : "Alpha present");
+            string msg = hasResidue
+                ? (tr ? "Yarı saydam piksel/arka plan temizleme kalıntısı tespit edildi; baskıda kenar halesi (halo) oluşturabilir."
+                      : "Semi-transparent fringe / background-removal residue detected; may print as muddy halos on paper.")
+                : (tr ? "Saydam alanlar farklı yazıcılarda beyaz veya beklenmedik arka planla basılabilir."
+                      : "Transparent regions may render unpredictably across print RIPs.");
+            checks.Add(new("alpha", tr ? "Saydamlık ve Arka Plan Kalıntısı" : "Transparency & Background Residue",
+                PreflightSeverity.Warn, measured, msg,
+                tr ? "Baskı öncesi arka plan rengini düzleştirin (flatten) ve kenar kalıntılarını temizleyin."
+                   : "Flatten transparency onto the paper color and clean semi-transparent edge fringes."));
         }
         else
         {
